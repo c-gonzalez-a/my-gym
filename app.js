@@ -1,4 +1,4 @@
-/* Mi Gym 2.6 — vanilla JavaScript, sin cuentas ni servidor. */
+/* Mi Gym 2.7 — vanilla JavaScript, sin cuentas ni servidor. */
 'use strict';
 const KEY='migym-v2', LEGACY_KEY='gymapp1', D=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
 const BF=['cintura','cadera','brazo','pierna','pecho'], CAP=3;
@@ -360,6 +360,7 @@ function workoutPrompt(summary){
 }
 function buildSessionSummary(pg,endedAt=Date.now()){
  const routine=S.rt.find(r=>r.id==pg?.r),logs=sessionLogs(pg);
+ const routineName=routine?.name||pg?.routineName||'Entrenamiento libre';
  const durationMs=pg?.startedAt?Math.max(0,endedAt-pg.startedAt+(pg.elapsedMs||0)):null;
  const duration=durationMs===null?'No registrada':formatDuration(durationMs);
  // Personal bests compare only against earlier sessions, never the one being finished.
@@ -372,9 +373,9 @@ function buildSessionSummary(pg,endedAt=Date.now()){
   const previous=Math.max(...prior);
   if(current>previous){const unit=exercise(log.e)?.u||'kg';achievements.push(`🏆 ${exerciseName(log.e)}: ${fmt(current,2)} ${unit} (antes ${fmt(previous,2)} ${unit})`)}
  });
- const base=`Rutina: ${routine?.name||'Entrenamiento'} (${pg?.d||iso()})\nDuración: ${duration}\nEjercicios completados: ${logs.length} de ${pg?.sel?.length??logs.length}\n\n${logs.map(exerciseSummaryLine).join('\n')||'• Sin ejercicios registrados'}`;
+ const base=`Rutina: ${routineName} (${pg?.d||iso()})\nDuración: ${duration}\nEjercicios completados: ${logs.length} de ${pg?.sel?.length??logs.length}\n\n${logs.map(exerciseSummaryLine).join('\n')||'• Sin ejercicios registrados'}`;
  const summary=base+(achievements.length?'\n\nNuevos récords personales:\n'+achievements.join('\n'):'');
- return {routineName:routine?.name||'Entrenamiento',duration,durationMs,completed:logs.length,total:pg?.sel?.length??logs.length,summary,prompt:workoutPrompt(summary),logs,achievements};
+ return {routineName,duration,durationMs,completed:logs.length,total:pg?.sel?.length??logs.length,summary,prompt:workoutPrompt(summary),logs,achievements};
 }
 function copyText(text,source,label='Texto'){
  const fallback=()=>{
@@ -399,6 +400,17 @@ function openSessionSummary(summary){
   {label:'📋 Copiar prompt IA',kind:'primary',onClick:el=>{copyText(summary.prompt,el.querySelector('[data-copy-prompt]'),'Prompt');return false}}
  ]);
 }
+// El plegado pertenece a la sesión activa; no modifica plantillas ni historial.
+function sessionCardOpen(pg,id){
+ const value=pg?.cardOpen?.[String(id)];
+ return typeof value==='boolean'?value:!pg?.done?.includes(id);
+}
+function toggleSessionCard(id){
+ const pg=S.prog;if(!pg||!pg.sel.includes(id))return;
+ pg.cardOpen=pg.cardOpen&&typeof pg.cardOpen==='object'?pg.cardOpen:{};
+ pg.cardOpen[String(id)]=!sessionCardOpen(pg,id);
+ persist();render();
+}
 function routineCard(r){
  const count=(r.items||[]).length;
  return `<div class="list-item"><div class="badge-round large-icon">🏋</div><div class="maintext"><strong>${escapeHtml(r.name)}</strong><small>${escapeHtml(D[r.day])} · ${count} ejercicios · ${r.need||count} previstos</small></div>${editing()?`<button class="btn sm primary" data-action="routine-start" data-id="${r.id}">Empezar</button>`:''}</div>`;
@@ -406,15 +418,31 @@ function routineCard(r){
 function session(){
  const pg=S.prog;if(!pg||pg.stageId!==S.activeId)return '';
  if(!pg.startedAt){pg.startedAt=Date.now();persist()}
- const r=S.rt.find(r=>r.id==pg.r);if(!r)return '';
- // Backward compatibility for workouts started with earlier app versions.
+ const r=S.rt.find(r=>r.id==pg.r);
+ // Una sesión libre no tiene rutina base; una rutina eliminada no invalida la sesión activa.
+ const routineName=r?.name||pg.routineName||'Entrenamiento libre';
  const unviewed=(pg.sel||[]).some(id=>!Array.isArray(pg.noteSeen)||!pg.noteSeen.includes(id));
  if(unviewed){(pg.sel||[]).forEach(id=>deliverFutureNote(pg,id));persist()}
  const sel=pg.sel||[],done=pg.done||[],remaining=Math.max(sel.length-done.length,0);
- return `<div class="content">${sectionTitle('Entrenamiento en curso',r.name)}
- <div class="card"><div class="session-overview"><div><h2>${done.length} / ${sel.length} ejercicios</h2><p class="small muted">Se guarda el progreso mientras entrenás.</p></div><div class="session-timer-box"><span class="set-label">Tiempo</span><strong class="session-timer" data-live-timer>${formatDuration(sessionElapsedMs(pg))}</strong><small class="muted">Empezaste ${sessionDateTimeLabel(pg.startedAt)}</small></div></div>${progressBar(done.length/Math.max(sel.length,1)*100)}<div class="row wrap between"><small class="muted">${remaining?remaining+' ejercicio(s) pendiente(s)':''}${!remaining?'¡Rutina lista para cerrar!':''}</small>${pill(D[r.day])}</div></div>
- <div class="card"><div class="card-title"><h2>Mis ejercicios</h2><button class="btn sm" data-action="session-add">+ Agregar</button></div><div class="session-list">${sel.map((id,i)=>{const e=exercise(id);if(!e)return '';return `<article class="session-card ${done.includes(id)?'done':''}"><div class="session-card-top"><div class="session-order">${done.includes(id)?'✓':i+1}</div><div class="grow"><strong>${escapeHtml(e.name)}</strong></div>${done.includes(id)?'<span class="pill good">Listo</span>':''}</div>${futureNoteForSession(id)?`<div class="future-note"><strong>💌 Mensaje de tu Cami anterior</strong><p>${escapeHtml(futureNoteForSession(id))}</p><small>Esta nota no volverá a aparecer en un próximo entrenamiento.</small></div>`:''}<div class="session-series">${seriesHTML(done.includes(id)?sessionLogs(pg).find(x=>x.e==id)?.s:e.s,e)}</div><div class="item-actions stack-actions">${done.includes(id)?`<button class="btn sm" data-action="session-edit" data-id="${id}">✎ Corregir series</button><button class="btn sm ghost" data-action="session-undo" data-id="${id}">Deshacer Hecho</button>`:`<button class="btn sm primary" data-action="session-log" data-id="${id}">Hecho</button><button class="btn sm" data-action="session-edit" data-id="${id}">Editar series</button><button class="btn sm ghost" data-action="session-skip" data-id="${id}">Quitar</button>`}<button class="btn sm note-button" data-action="session-note" data-id="${id}">${e.note?'✎ Editar nota futura':'💌 Nota para mi próxima vez'}</button></div></article>`}).join('')}</div></div>
- <div class="btn-row"><button class="btn primary" data-action="session-finish">Finalizar sesión</button><button class="btn ghost" data-action="session-cancel">Descartar sesión en curso</button></div></div>`;
+ const cards=sel.map((id,i)=>{
+  const e=exercise(id);if(!e)return '';
+  const completed=done.includes(id),open=sessionCardOpen(pg,id),note=futureNoteForSession(id);
+  const saved=completed?sessionLogs(pg).find(x=>x.e==id)?.s:null;
+  return `<article class="session-card ${completed?'done':''} ${open?'':'collapsed'}">
+    <button class="session-toggle" data-action="session-toggle" data-id="${id}" aria-expanded="${open}" aria-label="${open?'Plegar':'Desplegar'} ${escapeAttr(e.name)}">
+      <span class="session-order">${completed?'✓':i+1}</span>
+      <span class="session-card-label"><strong class="session-card-name">${escapeHtml(e.name)}</strong><small>${completed?'✓ Hecho':(e.s||[]).length+' serie(s) previstas'}${note?' · 💌 Nota':''}</small></span>
+      <span class="session-chevron" aria-hidden="true">⌄</span>
+    </button>
+    ${open?`<div class="session-card-body">${note?`<div class="future-note"><strong>💌 Mensaje de tu Cami anterior</strong><p>${escapeHtml(note)}</p><small>Esta nota no volverá a aparecer en otro entrenamiento.</small></div>`:''}
+      <div class="session-series">${seriesHTML(completed?saved:e.s,e)}</div>
+      <div class="item-actions stack-actions">${completed?`<button class="btn sm" data-action="session-edit" data-id="${id}">✎ Corregir series</button><button class="btn sm ghost" data-action="session-undo" data-id="${id}">Deshacer Hecho</button>`:`<button class="btn sm primary" data-action="session-log" data-id="${id}">Hecho</button><button class="btn sm" data-action="session-edit" data-id="${id}">Editar series</button><button class="btn sm ghost" data-action="session-skip" data-id="${id}">Quitar de hoy</button>`}<button class="btn sm note-button" data-action="session-note" data-id="${id}">${e.note?'✎ Editar nota futura':'💌 Nota para mi próxima vez'}</button></div></div>`:''}
+   </article>`;
+ }).join('');
+ return `<div class="content">${sectionTitle('Entrenamiento en curso',routineName)}
+ <div class="card"><div class="session-overview"><div><h2>${done.length} / ${sel.length} ejercicios</h2><p class="small muted">Solo se guardan los ejercicios que hacés. Las rutinas base no se cambian sin tu permiso.</p></div><div class="session-timer-box"><span class="set-label">Tiempo</span><strong class="session-timer" data-live-timer>${formatDuration(sessionElapsedMs(pg))}</strong><small class="muted">Empezaste ${sessionDateTimeLabel(pg.startedAt)}</small></div></div>${progressBar(done.length/Math.max(sel.length,1)*100)}<div class="row wrap between"><small class="muted">${!sel.length?'Agregá tu primer ejercicio':remaining?remaining+' ejercicio(s) pendiente(s)':'¡Rutina lista para cerrar!'}</small>${pill(r?D[r.day]:'Solo por hoy')}</div></div>
+ <div class="card"><div class="card-title"><div><h2>Mis ejercicios</h2><p class="small muted">Tocá un nombre o su flecha para plegar o desplegar.</p></div><button class="btn sm" data-action="session-add">+ Agregar</button></div><div class="session-list">${cards||'<div class="nothing">No hay ejercicios todavía. Tocá «+ Agregar» para elegir.</div>'}</div></div>
+ <div class="btn-row"><button class="btn primary" data-action="session-finish" ${done.length?'':'disabled'}>Finalizar sesión</button><button class="btn ghost" data-action="session-cancel">Descartar sesión en curso</button></div></div>`;
 }
 function foodRow(r){const valid=r.kcal>0&&r.burn>0;return `<tr><td>${escapeHtml(r.d)}</td><td>${r.kcal!==null?fmt(r.kcal):'—'}</td><td>${r.burn!==null?fmt(r.burn):'—'}</td><td class="${valid?(r.burn>=r.kcal?'text-green':'text-amber'):'muted'}">${valid?fmt(r.burn-r.kcal):'Incompleto'}</td><td>${editing()?`<button class="btn sm ghost" data-action="food-edit" data-date="${r.d}">✎</button><button class="btn sm danger" data-action="food-delete" data-date="${r.d}" aria-label="Eliminar registro">×</button>`:''}</td></tr>`}
 function pageFood(){
@@ -503,7 +531,7 @@ function pageSettings(){
  <div class="card"><div class="card-title"><h2>Objetivos personales</h2>${editing()?'<button class="btn sm" data-action="goals-edit">Editar</button>':''}</div><p class="small muted">Proteína diaria: <strong>${Number.isFinite(S.preferences?.proteinGoal)?fmt(S.preferences.proteinGoal)+' g':'Sin objetivo configurado'}</strong>. Esto no cambia tus registros antiguos.</p></div>
  <div class="card"><div class="card-title"><h2>Mis ejercicios y rutinas</h2></div><div class="btn-row"><button class="btn" data-action="ex-list">🏋 Gestionar ejercicios (${S.ex.length})</button><button class="btn" data-action="routine-edit">📋 Editar rutinas (${S.rt.length})</button><button class="btn" data-action="plan-edit">📅 Plan semanal</button><button class="btn" data-action="checklist-config">☑️ Editar checklist</button></div></div>
  <div class="card"><div class="card-title"><h2>Datos y respaldo</h2>${pill('100% local','good')}</div>${backupDue()?'<div class="no-data-note">💾 Te recomendamos descargar una copia actualizada.</div>':''}<p class="small muted mb">Tus datos están guardados en este navegador. Al borrar sus datos, cambiar de celular o reinstalarlo, podés perderlos si no exportás un backup.</p><div class="btn-row"><button class="btn primary" data-action="export">⬇ Descargar backup JSON</button><button class="btn" data-action="import">⬆ Importar backup JSON</button></div><p class="no-data-note">Se mantiene intacta la clave anterior (<code>gymapp1</code>) si venías de la versión 1. Importar reemplaza los datos de v2 después de pedir confirmación. ${S.lastBackupRequest?'Última descarga solicitada: '+new Date(S.lastBackupRequest).toLocaleDateString('es-AR')+'. Confirmá que el archivo existe.':'Todavía no hay una descarga registrada desde esta versión.'}</p></div>
- <div class="card"><div class="card-title"><h2>Acerca de Mi Gym 2.6</h2></div><p class="small muted">HTML, CSS y JavaScript, sin bibliotecas externas. Instalable como PWA con uso offline. Sin cuenta, sin sincronización y sin enviar tus datos a ningún servidor.</p></div></div>`;
+ <div class="card"><div class="card-title"><h2>Acerca de Mi Gym 2.7</h2></div><p class="small muted">HTML, CSS y JavaScript, sin bibliotecas externas. Instalable como PWA con uso offline. Sin cuenta, sin sincronización y sin enviar tus datos a ningún servidor.</p></div></div>`;
 }
 /* ---------- Accessible editing dialogs ---------- */
 function closeModal(){const root=$('#modal-root');root.innerHTML='';document.body.style.overflow=''}
@@ -709,8 +737,16 @@ function undoSessionExercise(id){
  confirmModal('¿Deshacer «Hecho»?',`Vas a volver a tener pendiente ${exerciseName(id)}. Su registro de esta sesión se quitará, pero podrás cargarlo otra vez.`,()=>{
   const index=S.hist.findLastIndex(x=>x.stageId===pg.stageId&&x.sessionId===pg.id&&x.e==id);
   if(index>=0)S.hist.splice(index,1);
-  pg.done=pg.done.filter(x=>x!==id);persist();render();toast('Podés registrar el ejercicio otra vez');
+  pg.done=pg.done.filter(x=>x!==id);pg.cardOpen=pg.cardOpen||{};pg.cardOpen[String(id)]=true;persist();render();toast('Podés registrar el ejercicio otra vez');
  },'Deshacer');
+}
+function startFreeSession(){
+ if(!editing())return;
+ if(S.prog&&S.prog.stageId===S.activeId){
+  return confirmModal('¿Cambiar entrenamiento?','Ya hay un entrenamiento en curso. Los ejercicios anotados seguirán en el historial, pero se descartará la lista pendiente.',()=>{S.prog=null;startFreeSession()},'Cambiar');
+ }
+ S.prog={id:uid(),d:iso(),stageId:S.activeId,r:null,routineName:'Entrenamiento libre',sel:[],done:[],startedAt:Date.now(),elapsedMs:0,noteSeen:[],futureNotes:{},cardOpen:{}};
+ persist();ui.page='gym';render();window.scrollTo(0,0);toast('Sesión libre: elegí los ejercicios de hoy');
 }
 function startSession(id){
  if(!editing())return;
@@ -720,7 +756,7 @@ function startSession(id){
  }
  const selected=(r.items||[]).filter(it=>!it.opt).map(it=>it.e);
  // Optional exercises are offered separately; do not silently add them.
- S.prog={id:uid(),d:iso(),stageId:S.activeId,r:r.id,sel:selected,done:[],startedAt:Date.now(),elapsedMs:0,noteSeen:[],futureNotes:{}};
+ S.prog={id:uid(),d:iso(),stageId:S.activeId,r:r.id,sel:selected,done:[],startedAt:Date.now(),elapsedMs:0,noteSeen:[],futureNotes:{},cardOpen:{}};
  selected.forEach(id=>deliverFutureNote(S.prog,id));persist();ui.page='gym';render();window.scrollTo(0,0);
 }
 function logExercise(id,sets=null){
@@ -728,7 +764,7 @@ function logExercise(id,sets=null){
  const e=exercise(id);if(!e)return;
  if(!S.prog.id)S.prog.id=uid();
  S.hist.push({d:S.prog.d,stageId:S.activeId,sessionId:S.prog.id,e:e.id,r:S.prog.r,s:(sets||e.s).map(x=>({...x}))});
- S.prog.done.push(id);persist();render();toast('¡Ejercicio anotado!');
+ S.prog.done.push(id);S.prog.cardOpen=S.prog.cardOpen||{};S.prog.cardOpen[String(id)]=false;persist();render();toast('¡Ejercicio anotado!');
 }
 function editSessionSeries(id){
  const e=exercise(id);if(!e)return;
@@ -762,23 +798,70 @@ function addSessionExercise(){
   });
  }});
 }
+function routineSelection(r){return (r?.items||[]).filter(it=>!it.opt).map(it=>Number(it.e))}
+function sessionChangedFromRoutine(pg,r){
+ if(!r)return false;
+ const original=routineSelection(r),selected=pg.sel||[];
+ return original.length!==selected.length||original.some((id,i)=>id!==selected[i]);
+}
 function finishSession(){
- if(!S.prog)return;
- const incomplete=S.prog.sel.length-S.prog.done.length;
- const execute=()=>{
+ const pg=S.prog;if(!pg)return;
+ if(!pg.done?.length)return toast('Registrá al menos un ejercicio antes de finalizar');
+ const completeSession=(saveMode='today',newRoutine=null)=>{
+  if(!S.prog)return;
   const snapshot=JSON.parse(JSON.stringify(S.prog));
+  const base=S.rt.find(x=>x.id===snapshot.r);
+  if(saveMode==='update'&&base){
+   // Ejercicios seleccionados: la plantilla cambia solo por decisión explícita.
+   // Los opcionales originales no utilizados no desaparecen.
+   const unselectedOptional=(base.items||[]).filter(it=>it.opt&&!snapshot.sel.includes(Number(it.e)));
+   base.items=[...snapshot.sel.map(e=>({e,opt:false})),...unselectedOptional];
+   base.need=snapshot.sel.length;
+  }
+  if(saveMode==='new'&&newRoutine){
+   const entries=[...new Set(snapshot.done)].filter(id=>!!exercise(id));
+   const fresh={id:++S.n,name:newRoutine.name,day:newRoutine.day,need:entries.length,items:entries.map(e=>({e,opt:false}))};
+   S.rt.push(fresh);
+   // Se asigna el nombre y referencia al historial de esta sesión, sin alterar sesiones viejas.
+   S.hist.filter(x=>x.stageId===snapshot.stageId&&x.sessionId===snapshot.id).forEach(x=>{x.r=fresh.id});
+   snapshot.r=fresh.id;snapshot.routineName=fresh.name;
+  }
   const gymHabit=S.chk.find(c=>/ir al gym/i.test(c.t))||S.chk.find(c=>/^gym/i.test(c.t));
   if(gymHabit&&snapshot.done.length){const key=S.activeId+'|'+snapshot.d;S.chkLog[key]=S.chkLog[key]||{};S.chkLog[key][gymHabit.id]=true}
   snapshot.id=snapshot.id||uid();
   const endedAt=Date.now(),summary=buildSessionSummary(snapshot,endedAt);
-  // Los logs de una sesión iniciada antes de actualizar pueden carecer de sessionId.
   summary.logs.forEach(log=>{if(!log.sessionId)log.sessionId=snapshot.id});
   S.sessions=S.sessions||[];
   S.sessions.push({id:snapshot.id,stageId:snapshot.stageId,d:snapshot.d,r:snapshot.r,routineName:summary.routineName,startedAt:snapshot.startedAt||null,endedAt,durationMs:summary.durationMs,planned:snapshot.sel.length,completed:summary.completed});
-  S.prog=null;persist();render();toast('¡Rutina terminada! 💗');openSessionSummary(summary);
+  S.prog=null;persist();render();toast('¡Entrenamiento guardado! 💗');openSessionSummary(summary);
  };
- if(incomplete)return confirmModal('¿Finalizar la sesión?',`Te quedan ${incomplete} ejercicios por marcar. Los que completaste ya están guardados.`,execute,'Finalizar');
- execute();
+ const chooseSaveMode=()=>{
+  if(!S.prog)return;
+  const base=S.rt.find(r=>r.id===S.prog.r);
+  if(base){
+   if(!sessionChangedFromRoutine(S.prog,base))return completeSession('today');
+   showModal('¿Guardar los cambios en tu rutina?',`<p>Hoy cambiaste los ejercicios de <strong>${escapeHtml(base.name)}</strong>.</p><div class="stack"><div class="muted-box"><strong>Solo por hoy</strong><p class="small">Se guarda el entrenamiento en el historial, pero el próximo día la rutina original aparecerá igual.</p></div><div class="muted-box"><strong>Actualizar rutina</strong><p class="small">Estos ejercicios pasan a ser la composición habitual de tu rutina.</p></div><p class="field-note">En ambos casos, las cargas y repeticiones registradas en los ejercicios siguen guardadas para la próxima vez.</p></div>`,[
+    {label:'Seguir entrenando',onClick:()=>{}},
+    {label:'Solo por hoy',kind:'primary',onClick:()=>completeSession('today')},
+    {label:'Actualizar rutina',onClick:()=>completeSession('update')}
+   ]);return;
+  }
+  showModal('¿Qué hacemos con esta sesión libre?',`<p>Podés guardar lo que entrenaste hoy sin crear ninguna rutina, o convertir los ejercicios completados en una nueva rutina permanente.</p><p class="field-note">Las cargas de hoy quedan registradas en ambos casos.</p>`,[
+   {label:'Seguir entrenando',onClick:()=>{}},
+   {label:'Solo guardar hoy',kind:'primary',onClick:()=>completeSession('today')},
+   {label:'Crear rutina fija',onClick:()=>{
+    showModal('Guardar como nueva rutina',`${field('Nombre de la nueva rutina','name','Mi rutina nueva')}<div class="field"><label>Día de la semana</label><select data-field="day">${[1,2,3,4,5,6,0].map(d=>`<option value="${d}" ${localDate(iso()).getDay()===d?'selected':''}>${D[d]}</option>`).join('')}</select></div><p class="field-note">Solo se agregarán los ejercicios marcados como «Hecho». No se modifica ninguna rutina existente.</p>`,[
+     {label:'Volver',onClick:()=>{chooseSaveMode();return false}},
+     {label:'Guardar sesión y rutina',kind:'primary',onClick:el=>{
+      const name=read(el,'name').trim(),day=Number(read(el,'day'));
+      if(!name||name.length>80||!D[day])throw Error('Ingresá un nombre y día válidos');
+      completeSession('new',{name,day});
+     }}]);return false;
+   }}]);
+ };
+ const incomplete=S.prog.sel.length-S.prog.done.length;
+ if(incomplete)return confirmModal('¿Finalizar la sesión?',`Te quedan ${incomplete} ejercicios por marcar. Solo se registrarán como hechos los que completaste.`,chooseSaveMode,'Continuar');
+ chooseSaveMode();
 }
 function toggleHabit(id,checked){
  if(!editing())return;
@@ -847,7 +930,7 @@ function pageGym(){
  const count=rec('hist').length,trained=new Set(rec('hist').map(x=>x.d)).size;
  return `<div class="content">${sectionTitle('Mis entrenamientos','GYM')}
  <div class="cards-2">${stat('Días entrenados',fmt(trained),'días','En esta etapa')}${stat('Ejercicios anotados',fmt(count),'','Cada ejercicio completado')}</div>
- <div class="card"><div class="card-title"><div><h2>Rutinas</h2><p class="small muted">Elegí la que hagas hoy; podés cambiar el orden.</p></div>${editing()?'<button class="btn sm" data-action="routine-edit">Gestionar</button>':''}</div><div class="list-items">${S.rt.map(routineCard).join('')||'<div class="nothing">Todavía no hay rutinas.</div>'}</div></div>
+ <div class="card"><div class="card-title"><div><h2>Rutinas</h2><p class="small muted">Podés mezclar ejercicios solo por hoy sin cambiar tus rutinas guardadas.</p></div>${editing()?'<button class="btn sm" data-action="routine-edit">Gestionar</button>':''}</div>${editing()?'<button class="btn full free-session-cta" data-action="session-free">＋ Empezar entrenamiento libre (solo por hoy)</button>':''}<div class="list-items">${S.rt.map(routineCard).join('')||'<div class="nothing">Todavía no hay rutinas.</div>'}</div></div>
  <div class="row between wrap"><div><h2>Progreso real</h2><p class="small muted">Cargas y constancia en el tiempo</p></div>${periodButtons()}</div>${gymProgressChart()}
  <div class="card"><div class="card-title"><h2>Días de entrenamiento</h2></div><div class="table-wrap"><table class="table"><thead><tr><th>Fecha</th><th>Ejercicios registrados</th></tr></thead><tbody>${gymHistoryDates().slice(ui.historyPage*20,(ui.historyPage+1)*20).map(d=>`<tr><td>${d}</td><td>${rec('hist').filter(x=>x.d===d).length} <button class="btn sm ghost" data-action="gym-history" data-date="${d}">Ver</button></td></tr>`).join('')||'<tr><td colspan="2">Sin registros todavía.</td></tr>'}</tbody></table></div><div class="history-pagination"><span class="small muted">${gymHistoryDates().length} fechas · página ${ui.historyPage+1} de ${Math.max(1,Math.ceil(gymHistoryDates().length/20))}</span><div class="btn-row"><button class="btn sm" data-action="history-page" data-move="prev" ${ui.historyPage===0?'disabled':''}>‹ Más recientes</button><button class="btn sm" data-action="history-page" data-move="next" ${(ui.historyPage+1)*20>=gymHistoryDates().length?'disabled':''}>Anteriores ›</button></div></div></div>${calendar()}</div>`;
 }
@@ -875,6 +958,8 @@ const ACTIONS={
  'body-edit':b=>openBodyModal(b.dataset.date),
  'body-delete':b=>confirmModal('Eliminar pesaje',`¿Querés borrar el control del ${b.dataset.date}? Si estaba asociado a un umbral, volverá a quedar pendiente.`,()=>deleteRecord('body',b.dataset.date),'Eliminar registro',true),
  'routine-start':b=>startSession(Number(b.dataset.id)),
+ 'session-free':startFreeSession,
+ 'session-toggle':b=>toggleSessionCard(Number(b.dataset.id)),
  'routine-edit':manageRoutineList,
  'session-add':addSessionExercise,
  'session-log':b=>logExercise(Number(b.dataset.id)),

@@ -85,3 +85,21 @@
 .home-quick-actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 16px}.home-quick-actions .btn{flex:1 1 125px}
 .comparison-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}.comparison-result{background:var(--surface-2);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:6px}.comparison-result strong{font-size:14px}
 @media(max-width:480px){.comparison-grid{grid-template-columns:1fr}.home-quick-actions .btn{flex:1 1 calc(50% - 5px)}}
+
+/* Mi Gym 2.7: tarjetas plegables y sesiones libres */
+.session-card{gap:0;padding:0;overflow:hidden}
+.session-toggle{width:100%;display:flex;align-items:center;gap:12px;padding:14px;text-align:left;background:transparent;border:0;color:var(--text);min-height:64px}
+.session-toggle:focus-visible{outline:2px solid var(--accent);outline-offset:-3px;border-radius:16px}
+.session-card-label{display:grid;gap:3px;flex:1;min-width:0}
+.session-card-name{font-size:14px;line-height:1.35;overflow-wrap:anywhere}
+.session-card-label small{font-size:11px;color:var(--muted)}
+.session-chevron{font-size:22px;line-height:1;font-weight:600;color:var(--accent);transition:transform .2s;transform:rotate(180deg);width:24px;text-align:center;flex:none}
+.session-card.collapsed .session-chevron{transform:rotate(0deg)}
+.session-card-body{display:grid;gap:12px;padding:0 14px 14px}
+.session-card.done .session-card-name{text-decoration:none;opacity:1}
+.session-card.done .session-card-label small{color:var(--green)}
+.session-card.done .session-card-body strong{text-decoration:none;opacity:1}
+.session-card.collapsed .session-toggle{min-height:58px}
+.free-session-cta{margin-bottom:12px;border-style:dashed;border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+@media(max-width:390px){.session-toggle{padding:12px}.session-card-body{padding:0 12px 12px}}
+@media(prefers-reduced-motion:reduce){.session-chevron{transition:none}}

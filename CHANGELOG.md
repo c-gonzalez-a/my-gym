@@ -1,3 +1,13 @@
+# Mi Gym 2.7 — 30/11/2026
+
+- Tarjetas de entrenamiento plegables con flecha; los ejercicios marcados como «Hecho» se pliegan automáticamente. Se pueden volver a expandir para ver y corregir series, deshacer o gestionar la nota futura.
+- Estado de plegado opcional guardado dentro de la sesión activa; compatible con sesiones iniciadas en 2.6.
+- Botón «Empezar entrenamiento libre»: sesión temporal sin rutina base, con opción de guardarla solo como historial o crear una rutina nueva con sus ejercicios completados.
+- Al terminar una rutina habitual con cambios en su lista de ejercicios se pregunta «Solo por hoy» o «Actualizar rutina»; nunca se modifica la plantilla por agregar ejercicios a una sesión sin consentimiento.
+- Las cargas y repeticiones registradas permanecen disponibles como referencia del ejercicio en rutinas futuras, incluso en entrenamientos mixtos o libres.
+- Misma clave de almacenamiento `migym-v2`, backups compatibles y esquema `version: 2`; sin borrado ni reinicio automático de etapas.
+- Service Worker actualizado a `mi-gym-2-v2.7.0`.
+
 # Mi Gym 2.6 — 22/11/2026
 
 - **Nota para mi próxima vez:** durante la sesión podés crear o editar una nota específica para ese ejercicio. Aparece la próxima vez que ese ejercicio está incluido en una sesión y no se vuelve a mostrar en sesiones posteriores. Una copia se mantiene visible durante la sesión de entrega, incluso si se recarga la app. Las notas antiguas pendientes se conservan hasta su siguiente presentación.
