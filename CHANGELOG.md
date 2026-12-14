@@ -1,61 +1,9 @@
-# Mi Gym 2.7 — 30/11/2026
+# Mi Gym 2.8
 
-- Tarjetas de entrenamiento plegables con flecha; los ejercicios marcados como «Hecho» se pliegan automáticamente. Se pueden volver a expandir para ver y corregir series, deshacer o gestionar la nota futura.
-- Estado de plegado opcional guardado dentro de la sesión activa; compatible con sesiones iniciadas en 2.6.
-- Botón «Empezar entrenamiento libre»: sesión temporal sin rutina base, con opción de guardarla solo como historial o crear una rutina nueva con sus ejercicios completados.
-- Al terminar una rutina habitual con cambios en su lista de ejercicios se pregunta «Solo por hoy» o «Actualizar rutina»; nunca se modifica la plantilla por agregar ejercicios a una sesión sin consentimiento.
-- Las cargas y repeticiones registradas permanecen disponibles como referencia del ejercicio en rutinas futuras, incluso en entrenamientos mixtos o libres.
-- Misma clave de almacenamiento `migym-v2`, backups compatibles y esquema `version: 2`; sin borrado ni reinicio automático de etapas.
-- Service Worker actualizado a `mi-gym-2-v2.7.0`.
-
-# Mi Gym 2.6 — 22/11/2026
-
-- **Nota para mi próxima vez:** durante la sesión podés crear o editar una nota específica para ese ejercicio. Aparece la próxima vez que ese ejercicio está incluido en una sesión y no se vuelve a mostrar en sesiones posteriores. Una copia se mantiene visible durante la sesión de entrega, incluso si se recarga la app. Las notas antiguas pendientes se conservan hasta su siguiente presentación.
-- **Edición de ejercicios ya completados:** corregir series desde la rutina activa y deshacer un «Hecho» accidental, con actualización del registro de esa sesión sin duplicarlo.
-- **Entrenamientos con récords:** el resumen final destaca cargas que superan los máximos históricos registrados; Gym permite ver carga máxima, mejor serie por repeticiones y volumen estimado.
-- **Inicio más práctico:** accesos directos al gym, pesajes y comidas; información de proteínas y objetivo diario opcional editable en Ajustes.
-- **Peso y medidas:** comparación de dos controles y tendencia de 3 pesajes (solo fechas efectivamente registradas).
-- **Seguridad:** recordatorio local de respaldo cada 14 días (sin afirmar que el archivo se descargó correctamente); la importación por lotes de Gemini valida todos los valores antes de reemplazar los días involucrados.
-- **Historial y etapas:** páginas de 20 días de entrenamiento para consultar todo el historial, calendario clicable para los días con gym y elección de fecha de inicio de una etapa. Impide fechas que ocultarían registros de la etapa anterior.
-- **Compatibilidad:** se conserva la clave `migym-v2` y el esquema `version: 2`; se incorporan solo campos opcionales. Sin sincronización externa, sin borrado de localStorage, sin inicio de etapas automático. El Service Worker utiliza la caché `mi-gym-2-v2.6.0`.
-- **Hábitos:** los ejemplos por defecto de instalaciones nuevas usan formulaciones positivas. Los checklist ya guardados se conservan sin modificar.
-
-# Mi Gym 2.6 — 22/11/2026
-
-- **Nota para mi próxima vez:** durante la sesión podés crear o editar una nota específica para ese ejercicio. Aparece la próxima vez que ese ejercicio está incluido en una sesión y no se vuelve a mostrar en sesiones posteriores. Una copia se mantiene visible durante la sesión de entrega, incluso si se recarga la app. Las notas antiguas pendientes se conservan hasta su siguiente presentación.
-- **Edición de ejercicios ya completados:** corregir series desde la rutina activa y deshacer un «Hecho» accidental, con actualización del registro de esa sesión sin duplicarlo.
-- **Entrenamientos con récords:** el resumen final destaca cargas que superan los máximos históricos registrados; Gym permite ver carga máxima, mejor serie por repeticiones y volumen estimado.
-- **Inicio más práctico:** accesos directos al gym, pesajes y comidas; información de proteínas y objetivo diario opcional editable en Ajustes.
-- **Peso y medidas:** comparación de dos controles y tendencia de 3 pesajes (solo fechas efectivamente registradas).
-- **Seguridad:** recordatorio local de respaldo cada 14 días (sin afirmar que el archivo se descargó correctamente); la importación por lotes de Gemini valida todos los valores antes de reemplazar los días involucrados.
-- **Historial y etapas:** páginas de 20 días de entrenamiento para consultar todo el historial, calendario clicable para los días con gym y elección de fecha de inicio de una etapa. Impide fechas que ocultarían registros de la etapa anterior.
-- **Compatibilidad:** se conserva la clave `migym-v2` y el esquema `version: 2`; se incorporan solo campos opcionales. Sin sincronización externa, sin borrado de localStorage, sin inicio de etapas automático. El Service Worker utiliza la caché `mi-gym-2-v2.6.0`.
-- **Hábitos:** los ejemplos por defecto de instalaciones nuevas usan formulaciones positivas. Los checklist ya guardados se conservan sin modificar.
-
-# Mi Gym 2.6 — 22/11/2026
-
-- **Nota para mi próxima vez:** durante la sesión podés crear o editar una nota específica para ese ejercicio. Aparece la próxima vez que ese ejercicio está incluido en una sesión y no se vuelve a mostrar en sesiones posteriores. Una copia se mantiene visible durante la sesión de entrega, incluso si se recarga la app. Las notas antiguas pendientes se conservan hasta su siguiente presentación.
-- **Edición de ejercicios ya completados:** corregir series desde la rutina activa y deshacer un «Hecho» accidental, con actualización del registro de esa sesión sin duplicarlo.
-- **Entrenamientos con récords:** el resumen final destaca cargas que superan los máximos históricos registrados; Gym permite ver carga máxima, mejor serie por repeticiones y volumen estimado.
-- **Inicio más práctico:** accesos directos al gym, pesajes y comidas; información de proteínas y objetivo diario opcional editable en Ajustes.
-- **Peso y medidas:** comparación de dos controles y tendencia de 3 pesajes (solo fechas efectivamente registradas).
-- **Seguridad:** recordatorio local de respaldo cada 14 días (sin afirmar que el archivo se descargó correctamente); la importación por lotes de Gemini valida todos los valores antes de reemplazar los días involucrados.
-- **Historial y etapas:** páginas de 20 días de entrenamiento para consultar todo el historial, calendario clicable para los días con gym y elección de fecha de inicio de una etapa. Impide fechas que ocultarían registros de la etapa anterior.
-- **Compatibilidad:** se conserva la clave `migym-v2` y el esquema `version: 2`; se incorporan solo campos opcionales. Sin sincronización externa, sin borrado de localStorage, sin inicio de etapas automático. El Service Worker utiliza la caché `mi-gym-2-v2.6.0`.
-- **Hábitos:** los ejemplos por defecto de instalaciones nuevas usan formulaciones positivas. Los checklist ya guardados se conservan sin modificar.
-
-# Mi Gym 2.5
-
-- Corregido el cierre involuntario del resumen al confirmar la finalización con ejercicios pendientes.
-- Portapapeles robusto y opciones Copiar resumen / Copiar prompt en sesión finalizada y en Ver historial.
-- Persistencia no destructiva de metadatos de sesión (fecha, rutina, duración, inicio y fin) y asociación de series registradas.
-- Compatibilidad con backups anteriores sin inventar duraciones históricas.
-- Sesiones iniciadas el día anterior recuperables en Gym.
-- Evita sobrescribir registros locales cuando falla su lectura; permite restaurarlos mediante backup.
-- Prompt de IA con valores desconocidos `null` y distinción entre gasto de gym y total diario.
-- UI responsive del resumen histórico, documentación y caché PWA a 2.5.0.
-- El Service Worker sólo limpia cachés anteriores de Mi Gym; no elimina cachés de otras aplicaciones del mismo origen.
-- El filtro «Todo» abarca ahora la etapa completa, sin recortar el historial a 730 días.
+- Nuevo comparador de controles con una fila de referencia inicial y diferencias acumuladas más descriptivas para peso y medidas.
+- En Alimentación, el déficit acumulado ahora muestra su equivalente teórico aproximado en kg de grasa usando 7.700 kcal ≈ 1 kg.
+- Los gráficos incorporan líneas de referencia: media del balance energético, meta de 1300 kcal para comidas y meta mínima de 120 g para proteínas.
+- Se corrige la alineación visual de los botones de editar y borrar en las tablas de registros.
 
 # Mi Gym 2.4
 
