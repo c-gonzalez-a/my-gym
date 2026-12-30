@@ -1,7 +1,8 @@
-/* Mi Gym 2.9 — vanilla JavaScript, sin cuentas ni servidor. */
+/* Mi Gym 2.11 — vanilla JavaScript, sin cuentas ni servidor. */
 'use strict';
 const KEY='migym-v2', LEGACY_KEY='gymapp1', D=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
 const BF=['cintura','cadera','brazo','pierna','pecho'], CAP=3, FOOD_KCAL_TARGET=1300, PROTEIN_TARGET=120;
+const DEFAULT_WATER_VESSELS=[{id:'water-glass',name:'Vaso',ml:250},{id:'water-bottle',name:'Botella',ml:500},{id:'water-gym',name:'Botellón gym',ml:1000}];
 const $=sel=>document.querySelector(sel);
 const escapeHtml=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const iso=(date=new Date())=>date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0');
@@ -58,13 +59,13 @@ function normalizeLegacy(raw){
   n:Math.max(Number(s.n)||100,110),stages:[{id:sid,name:'Etapa inicial',start:first,archivedAt:null,baseWeight:initialWeight,checkpoints:[],targetNote:''}],activeId:sid,
   hist:(s.hist||[]).filter(x=>validDate(x.d)).map(x=>({...x,stageId:sid})),sessions:[],
   food:(s.food||[]).filter(x=>validDate(x.d)).map(x=>normalFood(x,sid)),
-  body:(s.body||[]).filter(x=>validDate(x.d)).map(x=>({...x,stageId:sid})),prog:s.prog?{...s.prog,stageId:sid}:null};
+  body:(s.body||[]).filter(x=>validDate(x.d)).map(x=>({...x,stageId:sid})),waterLog:[],prog:s.prog?{...s.prog,stageId:sid}:null,restTimer:null};
 }
 function validateLoaded(obj){
  if(!obj||typeof obj!=='object')throw Error('El archivo no contiene datos válidos');
  if(obj.version===2){
   if(!Array.isArray(obj.stages)||!Array.isArray(obj.ex)||!Array.isArray(obj.rt)||!Array.isArray(obj.hist)||!Array.isArray(obj.food)||!Array.isArray(obj.body)||!Array.isArray(obj.chk)||!obj.stages.some(s=>s.id===obj.activeId))throw Error('El backup v2 está incompleto');
-  return {...obj,profile:normalizeProfile(obj.profile),sessions:Array.isArray(obj.sessions)?obj.sessions:[],plan:obj.plan||seedPlan(),chkLog:obj.chkLog||{},prog:obj.prog||null,preferences:obj.preferences&&typeof obj.preferences==='object'?obj.preferences:{},n:obj.n||100,theme:['auto','dark','light'].includes(obj.theme)?obj.theme:'auto'};
+  return {...obj,profile:normalizeProfile(obj.profile),sessions:Array.isArray(obj.sessions)?obj.sessions:[],waterLog:Array.isArray(obj.waterLog)?obj.waterLog:[],restTimer:obj.restTimer&&typeof obj.restTimer==='object'?obj.restTimer:null,plan:obj.plan||seedPlan(),chkLog:obj.chkLog||{},prog:obj.prog||null,preferences:obj.preferences&&typeof obj.preferences==='object'?obj.preferences:{},n:obj.n||100,theme:['auto','dark','light'].includes(obj.theme)?obj.theme:'auto'};
  }
  if(Array.isArray(obj.ex)&&Array.isArray(obj.rt))return normalizeLegacy(obj);
  throw Error('No es un backup de Mi Gym');
@@ -95,6 +96,129 @@ function planOf(d){return S.plan[localDate(d).getDay()]||{items:[],max:0}}
 function stageEnd(){return stage().archivedAt||iso()}
 function validInputDate(s){return validDate(s)&&s<=iso()&&s>=activeStage().start}
 function chkValues(d){return S.chkLog[stage().id+'|'+d]||{}}
+/* ---------- Daily hydration: independent of historical checklist ---------- */
+function waterConfig(){
+ const raw=S.preferences?.water||{};
+ const goal=Number(raw.goalMl);
+ const goalMl=Number.isFinite(goal)&&goal>=250&&goal<=10000?goal:2500;
+ const source=Array.isArray(raw.vessels)?raw.vessels:DEFAULT_WATER_VESSELS;
+ const vessels=source.filter(v=>v&&typeof v==='object'&&typeof v.id==='string'&&typeof v.name==='string'&&Number.isFinite(Number(v.ml))&&Number(v.ml)>=10&&Number(v.ml)<=5000)
+  .slice(0,12).map(v=>({id:v.id,name:v.name.slice(0,35),ml:Number(v.ml)}));
+ return {goalMl,vessels};
+}
+function waterDayEntries(d=iso(),stageId=S.activeId){
+ return (S.waterLog||[]).filter(x=>x.stageId===stageId&&x.d===d&&Number.isFinite(x.ml)&&x.ml>0);
+}
+function waterAmountText(ml){return ml>=1000?`${fmt(ml/1000,2)} L`:`${fmt(ml)} ml`}
+function waterCard(){
+ const d=iso(),cfg=waterConfig(),entries=waterDayEntries(d),total=entries.reduce((sum,x)=>sum+x.ml,0),progress=Math.min(100,total/cfg.goalMl*100);
+ const remaining=Math.max(0,cfg.goalMl-total),levelY=203-progress*1.68;
+ return `<section class="card water-card" id="water-card" aria-label="Registro de agua de hoy">
+  <div class="card-title"><div><div class="eyebrow">HIDRATACIÓN</div><h2>Mi agua de hoy 💧</h2><p class="small muted">Sumá un vaso o botella cada vez que la terminás.</p></div><button class="btn sm ghost" data-action="water-config">⚙ Configurar</button></div>
+  <div class="water-body">
+   <div class="water-jar-wrap">
+    <svg class="water-jar" viewBox="0 0 180 225" role="img" aria-label="Bidón de agua lleno al ${Math.round(progress)} por ciento">
+      <defs><linearGradient id="water-liquid-gradient" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#8eddf7"/><stop offset="100%" stop-color="#3d9edc"/></linearGradient><clipPath id="water-jar-clip"><path d="M34 28 L136 28 L127 192 Q126 209 108 209 L62 209 Q44 209 43 192 Z"/></clipPath></defs>
+      <path class="water-jar-handle" d="M135 57 L147 57 Q164 57 164 78 L164 106 Q164 125 140 123 L132 122" fill="none" stroke-width="10" stroke-linecap="round"/>
+      <path class="water-jar-glass" d="M34 28 L136 28 L127 192 Q126 209 108 209 L62 209 Q44 209 43 192 Z"/>
+      <g clip-path="url(#water-jar-clip)"><rect x="27" y="${levelY.toFixed(2)}" width="118" height="220" fill="url(#water-liquid-gradient)"/>
+      ${progress>0?`<ellipse cx="86" cy="${levelY.toFixed(2)}" rx="59" ry="4" fill="#b6ecff" opacity=".75"/>`:''}
+      <circle cx="64" cy="180" r="5" fill="#d6f8ff" opacity=".38"/><circle cx="105" cy="155" r="4" fill="#d6f8ff" opacity=".3"/><circle cx="81" cy="119" r="3" fill="#d6f8ff" opacity=".25"/></g>
+      <path class="water-jar-border" d="M34 28 L136 28 L127 192 Q126 209 108 209 L62 209 Q44 209 43 192 Z" fill="none" stroke-width="3" stroke-linejoin="round"/>
+      <path class="water-jar-border" d="M33 28 H137" fill="none" stroke-width="7" stroke-linecap="round"/>
+      <g class="water-jar-marks"><path d="M111 80 H122 M114 120 H125 M116 161 H127" fill="none" stroke-width="2" stroke-linecap="round"/></g>
+    </svg>
+    <span class="water-jar-percent">${Math.round(progress)}%</span>
+   </div>
+   <div class="water-stats" aria-live="polite">
+    <div class="water-total num">${waterAmountText(total)}</div><div class="water-goal">de ${waterAmountText(cfg.goalMl)} diarios</div>
+    ${progressBar(progress)}
+    <p class="water-status">${remaining===0?'¡Alcanzaste tu meta de agua de hoy! 💗':`Te faltan ${waterAmountText(remaining)} para tu meta.`}</p>
+    <p class="small muted">${entries.length===0?'Todavía no registraste agua hoy.':`${entries.length} ${entries.length===1?'toma registrada':'tomas registradas'} hoy.`}</p>
+   </div>
+  </div>
+  <div class="water-preset-grid">${cfg.vessels.map(v=>`<button class="water-add-btn" data-action="water-add" data-id="${escapeAttr(v.id)}"><span class="water-add-name">+ ${escapeHtml(v.name)}</span><span class="water-add-volume">${waterAmountText(v.ml)}</span></button>`).join('')}
+   <button class="water-add-btn water-add-other" data-action="water-other"><span class="water-add-name">+ Otra cantidad</span><span class="water-add-volume">Elegir ml</span></button>
+  </div>
+  <div class="water-footer"><button class="btn sm ghost" data-action="water-undo" ${!entries.length?'disabled':''}>↶ Deshacer última</button><button class="btn sm ghost" data-action="water-history" ${!entries.length?'disabled':''}>Ver tomas de hoy</button></div>
+  <p class="no-data-note">Las cantidades de los recipientes son ejemplos. Configurá las capacidades reales de tus vasos y botellas una vez y después registrá de un toque.</p>
+ </section>`;
+}
+function refreshWaterCard(){
+ const el=$('#water-card');
+ if(el)el.outerHTML=waterCard();else render();
+}
+function addWaterRecord(ml,label){
+ if(!editing())return;
+ if(!Number.isFinite(ml)||ml<10||ml>5000)throw Error('La cantidad debe estar entre 10 y 5.000 ml');
+ S.waterLog=S.waterLog||[];
+ S.waterLog.push({id:uid(),stageId:S.activeId,d:iso(),ml,label:String(label).slice(0,35),createdAt:Date.now()});
+ persist();refreshWaterCard();toast(`Sumaste ${waterAmountText(ml)} 💧`);
+}
+function waterAdd(id){
+ const vessel=waterConfig().vessels.find(v=>v.id===id);
+ if(!vessel)throw Error('No encontramos ese recipiente. Revisá su configuración.');
+ addWaterRecord(vessel.ml,vessel.name);
+}
+function waterUndo(){
+ if(!editing())return;
+ const last=waterDayEntries().at(-1);
+ if(!last)return;
+ S.waterLog=S.waterLog.filter(x=>x!==last);
+ persist();refreshWaterCard();toast('Se deshizo la última toma');
+}
+function waterConfigModal(){
+ if(!editing())return;
+ const cfg=waterConfig();let rows=cfg.vessels.map(v=>({...v}));
+ showModal('Mis vasos y botellas',`<p class="small muted">Configurá la meta y cuánto contiene cada recipiente. Después solo tocás el que tomaste.</p>
+ ${field('Meta diaria de agua (ml)','water-goal',cfg.goalMl,'number','min="250" max="10000" step="50" inputmode="numeric"')}
+ <div class="field"><label>Mis recipientes habituales</label><div class="water-preset-editor" data-water-rows></div><button class="btn sm" type="button" data-water-add-row>+ Agregar recipiente</button></div>
+ <p class="field-note">Los cambios se aplican a registros nuevos. Lo que ya anotaste conserva su volumen original.</p>`,[
+ {label:'Cancelar',onClick:()=>{}},{label:'Guardar',kind:'primary',onClick:el=>{
+  const goal=asNumber(read(el,'water-goal'));
+  if(!Number.isInteger(goal)||goal<250||goal>10000)throw Error('La meta debe estar entre 250 y 10.000 ml');
+  if(rows.length>12)throw Error('Máximo 12 recipientes');
+  const ids=new Set();
+  const newRows=rows.map(v=>{
+   const name=v.name.trim(),ml=asNumber(v.ml);
+   if(!name||name.length>35)throw Error('Cada recipiente necesita un nombre de hasta 35 caracteres');
+   if(!Number.isInteger(ml)||ml<10||ml>5000)throw Error(`Revisá los ml de ${name} (10 a 5.000)`);
+   if(ids.has(v.id))throw Error('Hay recipientes duplicados');ids.add(v.id);
+   return {id:v.id,name,ml};
+  });
+  S.preferences=S.preferences||{};S.preferences.water={goalMl:goal,vessels:newRows};persist();refreshWaterCard();toast('Recipientes guardados');
+ }}],{onOpen:el=>{
+  const draw=()=>{
+   el.querySelector('[data-water-rows]').innerHTML=rows.map((v,i)=>`<div class="water-edit-row"><input aria-label="Nombre del recipiente ${i+1}" data-water-name="${i}" maxlength="35" value="${escapeAttr(v.name)}" placeholder="Vaso, botella…"><input aria-label="Cantidad en ml del recipiente ${i+1}" data-water-ml="${i}" type="number" min="10" max="5000" step="10" inputmode="numeric" value="${escapeAttr(v.ml)}"><button type="button" class="btn sm danger icon-btn" data-water-remove="${i}" aria-label="Quitar recipiente ${i+1}">×</button></div>`).join('')||'<p class="small muted">Agregá al menos un recipiente o usá “Otra cantidad” en Inicio.</p>';
+   el.querySelectorAll('[data-water-name]').forEach(x=>x.addEventListener('input',()=>rows[Number(x.dataset.waterName)].name=x.value));
+   el.querySelectorAll('[data-water-ml]').forEach(x=>x.addEventListener('input',()=>rows[Number(x.dataset.waterMl)].ml=x.value));
+   el.querySelectorAll('[data-water-remove]').forEach(x=>x.onclick=()=>{rows.splice(Number(x.dataset.waterRemove),1);draw()});
+  };
+  draw();
+  el.querySelector('[data-water-add-row]').onclick=()=>{if(rows.length>=12)return toast('Máximo 12 recipientes');rows.push({id:uid(),name:'',ml:250});draw();el.querySelector('[data-water-name]:last-of-type')?.focus()};
+ }});
+}
+function waterOtherModal(){
+ if(!editing())return;
+ showModal('Registrar otra cantidad',`${field('Cantidad tomada (ml)','water-ml',250,'number','min="10" max="5000" step="10" inputmode="numeric"')}<p class="field-note">Se suma solo hoy. Para cantidades habituales, agregá un recipiente desde Configurar.</p>`,[
+ {label:'Cancelar',onClick:()=>{}},{label:'Sumar agua',kind:'primary',onClick:el=>{
+  const ml=asNumber(read(el,'water-ml'));
+  if(!Number.isInteger(ml)||ml<10||ml>5000)throw Error('Ingresá una cantidad entre 10 y 5.000 ml');
+  addWaterRecord(ml,'Otra cantidad');
+ }}]);
+}
+function waterHistoryModal(){
+ if(!editing())return;
+ const entries=waterDayEntries();
+ showModal('Tomas de agua de hoy',`<p class="small muted">${fmt(entries.reduce((n,x)=>n+x.ml,0))} ml en ${entries.length} tomas. Podés borrar una toma cargada por error.</p>
+ <div class="list-items">${entries.slice().reverse().map(e=>`<div class="list-item"><span>💧</span><div class="maintext"><strong>${escapeHtml(e.label||'Agua')} · ${waterAmountText(e.ml)}</strong><small>${e.createdAt?new Date(e.createdAt).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'}):'Hoy'}</small></div><button type="button" class="btn sm danger icon-btn" data-water-delete="${escapeAttr(e.id)}" aria-label="Eliminar toma">×</button></div>`).join('')||'<div class="nothing">Sin tomas hoy.</div>'}</div>`,[{label:'Cerrar',onClick:()=>{}}],{onOpen:el=>{
+  el.querySelectorAll('[data-water-delete]').forEach(btn=>btn.onclick=()=>{
+   const target=waterDayEntries().find(x=>x.id===btn.dataset.waterDelete);
+   if(!target)return;
+   S.waterLog=S.waterLog.filter(x=>x!==target);persist();refreshWaterCard();waterHistoryModal();toast('Toma eliminada');
+  });
+ }});
+}
 function netData(){
  const f=rec('food');let total=0,complete=0;
  for(const r of f){if(r.kcal!==null&&r.kcal>0&&r.burn!==null&&r.burn>0){total+=r.burn-r.kcal;complete++}}
@@ -179,7 +303,7 @@ function newStage(name,weight,startDate=iso()){
  if(S.prog)throw Error('Finalizá o descartá el entrenamiento en curso antes de iniciar una etapa nueva.');
  const st=activeStage();st.archivedAt=shiftDay(startDate,-1);
  const next={id:'stage-'+uid(),name:name.trim()||'Nueva etapa',start:startDate,archivedAt:null,baseWeight:weight,checkpoints:[],targetNote:''};
- S.stages.push(next);S.activeId=next.id;S.prog=null;ui.viewStage=null;ui.page='inicio';ui.period=30;ui.calendarOffset=0;persist();render();toast('Nueva etapa creada. El historial quedó archivado.');
+ S.stages.push(next);S.activeId=next.id;S.prog=null;S.restTimer=null;ui.viewStage=null;ui.page='inicio';ui.period=30;ui.calendarOffset=0;persist();render();toast('Nueva etapa creada. El historial quedó archivado.');
 }
 function toast(msg){const x=$('#toast');if(!x)return;x.textContent=msg;x.classList.add('show');clearTimeout(toast.timeout);toast.timeout=setTimeout(()=>x.classList.remove('show'),3600)}
 function exportBackup(){
@@ -340,16 +464,162 @@ function pageHome(){
  const today=iso(),pl=planOf(today),todayFood=byDay('food',today)[0],week=rangeDates(7,stageEnd()),trained=new Set(rec('hist').map(x=>x.d)),nTrained=week.filter(d=>trained.has(d)).length;
  const {total,complete}=netData(),pending=editing()?milestones():[],towardNext=total>=0?total%7700:0,progress=pending.length?100:towardNext/7700*100,weight=lastBody();
  const plan=pl.items||[],todayList=editing()?`<div class="card"><div class="card-title"><div><h2>Tu plan de hoy</h2><div class="small muted">${escapeHtml(D[localDate(today).getDay()])} · ${escapeHtml(today)}</div></div><button class="btn sm ghost" data-action="plan-edit">Editar</button></div>${plan.length?`<div class="list-items">${plan.map(x=>`<div class="list-item"><span>✦</span><span>${escapeHtml(x)}</span></div>`).join('')}</div>`:'<p class="muted">Sin actividades planificadas para hoy.</p>'}${pl.max?`<div class="no-data-note">Referencia de kcal configurada: ${fmt(pl.max)} kcal. <strong>Revisá que sea adecuada para vos.</strong></div>`:''}</div>`:'';
- const checks=editing()?`<div class="card"><div class="card-title"><h2>Checklist de hoy</h2><button class="btn sm ghost" data-action="checklist-history">Ver constancia</button></div>${S.chk.map(c=>`<label class="checkline"><input type="checkbox" data-checkid="${escapeAttr(c.id)}" ${chkValues(today)[c.id]?'checked':''}><span>${escapeHtml(c.t)}</span></label>`).join('')||'<div class="nothing">Todavía no hay hábitos configurados.</div>'}<p class="small muted mt">No registrar un día no significa haber incumplido.</p></div>`:'';
+ const hydration=editing()?waterCard():'';
  return `<div class="content"><div class="hero"><div><div class="eyebrow">${escapeHtml(new Date().toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long'}))}</div><h1 style="margin-top:7px">Tu progreso,<br><span class="text-accent">paso a paso.</span></h1><p class="lead">Entrená, registrá y mirá cómo evolucionás. Sin presión por los días en blanco.</p><div class="hero-actions"><button class="btn primary" data-action="nav" data-page="gym">${S.prog&&editing()?'▶ Retomar entrenamiento':'🏋 Mis rutinas'}</button>${editing()?'<button class="btn" data-action="food-paste">Pegar de Gemini</button>':'<button class="btn" data-action="nav" data-page="alimentacion">Ver comidas</button>'}</div></div><div class="hero-emoji">💗</div></div>${promptAlerts()}${backupReminder()}
  ${editing()?`<div class="home-quick-actions"><button class="btn" data-action="body-add">⚖️ Anotar peso</button><button class="btn" data-action="food-add">🍽️ Cargar comidas</button><button class="btn" data-action="nav" data-page="gym">🏋 Gym</button></div>`:''}
  <div class="cards-3">${stat('Déficit neto',fmt(total),'kcal',`${complete} ${complete===1?'día completo':'días completos'} · dato estimado`)}${stat('Gym esta semana',fmt(nTrained),'/ 7 días','Solo días con ejercicios anotados')}${stat('Último peso',weight?fmt(weight.kg,1):'—','kg',weight?escapeHtml(weight.d):'Sin registros')}</div>
  <div class="card"><div class="card-title"><div><h2>Rumbo al próximo control</h2><div class="small muted">Equivalencia energética orientativa</div></div>${pill('7.700 kcal ≈ 1 kg')}</div><div class="row between"><strong class="num">${fmt(pending.length?7700:towardNext)} / 7.700 kcal</strong>${pill(total<0?'Balance en superávit':Math.floor(Math.max(0,total)/7700)+' umbral(es) alcanzados',total<0?'warn':'neutral')}</div>${progressBar(progress)}<p class="no-data-note">Las kcal no predicen exactamente el peso: líquidos, ciclo, actividad y errores de estimación influyen.</p></div>
- <div class="cards-2 home-columns">${todayList}<div class="card"><div class="card-title"><h2>Hoy en números</h2>${todayFood&&todayFood.kcal>0?pill('Registrado','good'):pill('Sin registrar')}</div><div class="stack"><div class="row between"><span class="muted">Comidas</span><strong>${todayFood?.kcal!=null?fmt(todayFood.kcal)+' kcal':'—'}</strong></div><div class="divider"></div><div class="row between"><span class="muted">Proteínas</span><strong>${Number.isFinite(todayFood?.p)?fmt(todayFood.p,1)+' g'+(Number.isFinite(S.preferences?.proteinGoal)?' / '+fmt(S.preferences.proteinGoal)+' g':''):'—'}</strong></div><div class="divider"></div><div class="row between"><span class="muted">Gasto estimado</span><strong>${todayFood&&todayFood.burn?fmt(todayFood.burn)+' kcal':'—'}</strong></div><div class="divider"></div><div class="row between"><span class="muted">Balance</span><strong>${todayFood&&todayFood.burn?fmt(todayFood.burn-todayFood.kcal)+' kcal':'Sin datos suficientes'}</strong></div></div>${editing()?'<button class="btn full mt" data-action="food-add">Cargar o editar día</button>':''}</div></div>${checks}${calendar()}</div>`;
+ <div class="cards-2 home-columns">${todayList}<div class="card"><div class="card-title"><h2>Hoy en números</h2>${todayFood&&todayFood.kcal>0?pill('Registrado','good'):pill('Sin registrar')}</div><div class="stack"><div class="row between"><span class="muted">Comidas</span><strong>${todayFood?.kcal!=null?fmt(todayFood.kcal)+' kcal':'—'}</strong></div><div class="divider"></div><div class="row between"><span class="muted">Proteínas</span><strong>${Number.isFinite(todayFood?.p)?fmt(todayFood.p,1)+' g'+(Number.isFinite(S.preferences?.proteinGoal)?' / '+fmt(S.preferences.proteinGoal)+' g':''):'—'}</strong></div><div class="divider"></div><div class="row between"><span class="muted">Gasto estimado</span><strong>${todayFood&&todayFood.burn?fmt(todayFood.burn)+' kcal':'—'}</strong></div><div class="divider"></div><div class="row between"><span class="muted">Balance</span><strong>${todayFood&&todayFood.burn?fmt(todayFood.burn-todayFood.kcal)+' kcal':'Sin datos suficientes'}</strong></div></div>${editing()?'<button class="btn full mt" data-action="food-add">Cargar o editar día</button>':''}</div></div>${hydration}${calendar()}</div>`;
 }
 function exerciseName(id){return S.ex.find(x=>x.id==id)?.name||'Ejercicio eliminado'}
 function exercise(id){return S.ex.find(x=>x.id==id)}
 function sessionElapsedMs(pg=S.prog){if(!pg?.startedAt)return 0;return Math.max(0,Date.now()-pg.startedAt+(pg.elapsedMs||0))}
+/* ---------- Rest timer (independent from full session stopwatch) ---------- */
+const REST_DEFAULT_SECONDS=120, REST_MIN_SECONDS=10, REST_MAX_SECONDS=1800;
+function restOptions(){
+ const p=S.preferences?.rest||{};
+ const n=Number(p.seconds);
+ return {seconds:Number.isInteger(n)&&n>=REST_MIN_SECONDS&&n<=REST_MAX_SECONDS?n:REST_DEFAULT_SECONDS,
+  sound:p.sound!==false,vibrate:p.vibrate!==false};
+}
+function activeRestTimer(){
+ const t=S.restTimer;
+ return S.prog&&t&&t.sessionId===S.prog.id?t:null;
+}
+function restRemainingMs(t=activeRestTimer()){
+ if(!t)return restOptions().seconds*1000;
+ if(t.status==='running')return Math.max(0,Number(t.endsAt||0)-Date.now());
+ return t.status==='finished'?0:Math.max(0,Number(t.remainingMs)||0);
+}
+function restClock(ms){
+ const seconds=Math.max(0,Math.ceil(ms/1000));
+ return `${pad(Math.floor(seconds/60))}:${pad(seconds%60)}`;
+}
+function restStatus(t){
+ if(!t||t.status==='idle')return 'Listo para tu próximo descanso';
+ if(t.status==='paused')return 'En pausa';
+ if(t.status==='finished')return '¡Descanso terminado! 💗';
+ return 'Descansando…';
+}
+function restCard(){
+ const cfg=restOptions(),t=activeRestTimer(),status=t?.status||'idle';
+ const duration=t?.seconds||cfg.seconds,remaining=restRemainingMs(t),progress=Math.max(0,Math.min(100,(1-remaining/(duration*1000))*100));
+ const options=[[60,'1 min'],[90,'1:30'],[120,'2 min'],[180,'3 min']];
+ return `<section class="card rest-card" aria-label="Temporizador de descanso entre series">
+  <div class="card-title"><div><div class="eyebrow">ENTRE SERIES</div><h2>⏱️ Mi descanso</h2><p class="small muted">Independiente del tiempo total de la rutina.</p></div><button class="btn sm ghost" data-action="rest-config" aria-label="Personalizar temporizador">⚙ Ajustar</button></div>
+  <div class="rest-time-display"><strong class="rest-clock num" data-rest-clock role="timer" aria-label="Tiempo de descanso restante">${restClock(remaining)}</strong><span class="rest-status ${status==='finished'?'rest-done':''}" data-rest-status role="status">${restStatus(t)}</span></div>
+  <div class="rest-progress" aria-hidden="true"><i data-rest-progress style="width:${progress.toFixed(2)}%"></i></div>
+  <div class="rest-presets" aria-label="Duraciones rápidas">${options.map(([seconds,label])=>`<button class="choice ${duration===seconds?'active':''}" data-action="rest-preset" data-seconds="${seconds}" aria-pressed="${duration===seconds}">${label}</button>`).join('')}</div>
+  <div class="rest-actions"><button class="btn primary" data-action="rest-main">${status==='running'?'⏸ Pausar':status==='paused'?'▶ Reanudar':status==='finished'?'↻ Otro descanso':'▶ Iniciar descanso'}</button><button class="btn ghost" data-action="rest-reset">↺ Reiniciar</button></div>
+  <p class="no-data-note">El tiempo sigue contando al cambiar de pantalla. El sonido y la vibración dependen del navegador: con la pantalla bloqueada o la app cerrada no se garantiza el aviso.</p>
+ </section>`;
+}
+function newRestTimer(seconds=restOptions().seconds){
+ if(!S.prog)return null;
+ return {sessionId:S.prog.id,seconds,status:'idle',remainingMs:seconds*1000,endsAt:null};
+}
+let restAudioContext=null;
+function unlockRestAudio(){
+ if(!restOptions().sound)return;
+ try{
+  const Audio=window.AudioContext||window.webkitAudioContext;
+  if(!Audio)return;
+  if(!restAudioContext)restAudioContext=new Audio();
+  if(restAudioContext.state==='suspended')restAudioContext.resume().catch(()=>{});
+ }catch(err){console.warn('Audio del descanso no disponible',err)}
+}
+function restAlert(){
+ const cfg=restOptions();
+ if(cfg.vibrate&&navigator.vibrate)try{navigator.vibrate([160,110,260])}catch(e){}
+ if(!cfg.sound||!restAudioContext||restAudioContext.state!=='running')return;
+ try{
+  const now=restAudioContext.currentTime;
+  [0,.25,.5].forEach((delay,i)=>{
+   const osc=restAudioContext.createOscillator(),gain=restAudioContext.createGain();
+   osc.type='sine';osc.frequency.value=i===2?880:660;
+   gain.gain.setValueAtTime(.0001,now+delay);
+   gain.gain.exponentialRampToValueAtTime(.12,now+delay+.02);
+   gain.gain.exponentialRampToValueAtTime(.0001,now+delay+.18);
+   osc.connect(gain);gain.connect(restAudioContext.destination);
+   osc.start(now+delay);osc.stop(now+delay+.19);
+  });
+ }catch(err){console.warn('No se pudo reproducir aviso de descanso',err)}
+}
+function refreshRestTimer(){
+ const t=activeRestTimer();if(!t)return;
+ if(t.status==='running'&&restRemainingMs(t)<=0){
+  const finishedAt=Number(t.endsAt)||0;
+  t.status='finished';t.remainingMs=0;t.endsAt=null;
+  persist();render();
+  if(!document.hidden&&Date.now()-finishedAt<60000)restAlert();
+  if(!document.hidden)toast('¡Terminó el descanso! 💗');
+  return;
+ }
+ const clock=document.querySelector('[data-rest-clock]');
+ if(clock&&ui.page==='gym'){
+  const remaining=restRemainingMs(t);
+  clock.textContent=restClock(remaining);
+  const bar=document.querySelector('[data-rest-progress]');
+  if(bar)bar.style.width=(Math.max(0,Math.min(100,(1-remaining/(t.seconds*1000))*100)).toFixed(2))+'%';
+ }
+}
+function setRestDuration(seconds){
+ if(!S.prog||!editing())return;
+ if(!Number.isInteger(seconds)||seconds<REST_MIN_SECONDS||seconds>REST_MAX_SECONDS)throw Error('El descanso debe ser de 10 segundos a 30 minutos');
+ S.preferences=S.preferences||{};
+ S.preferences.rest={...restOptions(),seconds};
+ S.restTimer=newRestTimer(seconds);
+ persist();render();toast(`Descanso ajustado a ${restClock(seconds*1000)}. Iniciá cuando quieras.`);
+}
+function restMain(){
+ if(!S.prog||!editing())return;
+ let t=activeRestTimer();
+ if(!t){S.restTimer=newRestTimer();t=S.restTimer}
+ if(t.status==='running'){
+  t.remainingMs=restRemainingMs(t);t.endsAt=null;t.status='paused';
+ }else{
+  // Unlock Web Audio within a real tap; otherwise an Android browser may reject a beep.
+  unlockRestAudio();
+  if(t.status==='idle'||t.status==='finished')t.remainingMs=t.seconds*1000;
+  t.endsAt=Date.now()+t.remainingMs;t.status='running';
+ }
+ persist();render();
+}
+function restQuickStart(){
+ if(!S.prog||!editing())return;
+ const seconds=activeRestTimer()?.seconds||restOptions().seconds;
+ unlockRestAudio();
+ S.restTimer=newRestTimer(seconds);
+ S.restTimer.status='running';S.restTimer.endsAt=Date.now()+seconds*1000;
+ persist();render();toast('Descanso iniciado ⏱️');
+}
+function restReset(){
+ if(!S.prog||!editing())return;
+ S.restTimer=newRestTimer(activeRestTimer()?.seconds||restOptions().seconds);
+ persist();render();
+}
+function restConfigModal(){
+ if(!S.prog||!editing())return;
+ const cfg=restOptions();
+ showModal('Configurar descanso',`<p class="small muted">Elegí el tiempo habitual. Al guardar, el descanso actual se reinicia con esa duración.</p>
+ ${field('Minutos','minutes',Math.floor(cfg.seconds/60),'number','min="0" max="30" step="1" inputmode="numeric"')}
+ ${field('Segundos','seconds',cfg.seconds%60,'number','min="0" max="59" step="1" inputmode="numeric"')}
+ <label class="checkline"><input type="checkbox" data-rest-sound ${cfg.sound?'checked':''}><span>🔔 Sonido al terminar</span></label>
+ <label class="checkline"><input type="checkbox" data-rest-vibrate ${cfg.vibrate?'checked':''}><span>📳 Vibración al terminar (si el dispositivo la admite)</span></label>
+ <p class="field-note">El valor se mantiene para futuras rutinas. No modifica la duración del entrenamiento ni el historial.</p>`,[
+ {label:'Cancelar',onClick:()=>{}},
+ {label:'Guardar descanso',kind:'primary',onClick:el=>{
+  const minutes=Number(read(el,'minutes')),secs=Number(read(el,'seconds'));
+  if(!Number.isInteger(minutes)||!Number.isInteger(secs)||minutes<0||secs<0||secs>59)throw Error('Ingresá minutos y segundos válidos');
+  const total=minutes*60+secs;
+  if(total<REST_MIN_SECONDS||total>REST_MAX_SECONDS)throw Error('Elegí entre 10 segundos y 30 minutos');
+  S.preferences=S.preferences||{};
+  S.preferences.rest={seconds:total,sound:!!el.querySelector('[data-rest-sound]')?.checked,vibrate:!!el.querySelector('[data-rest-vibrate]')?.checked};
+  S.restTimer=newRestTimer(total);
+  persist();render();toast('Descanso personalizado guardado');
+ }}]);
+}
+
 function sessionDateTimeLabel(ts){if(!ts)return '—';return new Date(ts).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})}
 function seriesHTML(sets,e){const unit=(e?.u||'kg').trim();return `<div class="set-board">${(sets||e?.s||[]).map(s=>`<div class="set-card"><div class="set-col"><span class="set-label">${escapeHtml(unit)}</span><strong>${escapeHtml(s.w)}</strong></div><div class="set-col"><span class="set-label">Reps</span><strong>${escapeHtml(s.r)}</strong></div></div>`).join('')}</div>`}
 // La identidad de cada sesión evita mezclar entrenamientos diferentes del mismo día.
@@ -443,11 +713,12 @@ function session(){
     </button>
     ${open?`<div class="session-card-body">${note?`<div class="future-note"><strong>💌 Mensaje de tu Cami anterior</strong><p>${escapeHtml(note)}</p><small>Esta nota no volverá a aparecer en otro entrenamiento.</small></div>`:''}
       <div class="session-series">${seriesHTML(completed?saved:e.s,e)}</div>
-      <div class="item-actions stack-actions">${completed?`<button class="btn sm" data-action="session-edit" data-id="${id}">✎ Corregir series</button><button class="btn sm ghost" data-action="session-undo" data-id="${id}">Deshacer Hecho</button>`:`<button class="btn sm primary" data-action="session-log" data-id="${id}">Hecho</button><button class="btn sm" data-action="session-edit" data-id="${id}">Editar series</button><button class="btn sm ghost" data-action="session-skip" data-id="${id}">Quitar de hoy</button>`}<button class="btn sm note-button" data-action="session-note" data-id="${id}">${e.note?'✎ Editar nota futura':'💌 Nota para mi próxima vez'}</button></div></div>`:''}
+      <div class="item-actions stack-actions">${completed?`<button class="btn sm" data-action="session-edit" data-id="${id}">✎ Corregir series</button><button class="btn sm ghost" data-action="session-undo" data-id="${id}">Deshacer Hecho</button>`:`<button class="btn sm primary" data-action="session-log" data-id="${id}">Hecho</button><button class="btn sm" data-action="session-edit" data-id="${id}">Editar series</button><button class="btn sm ghost" data-action="session-skip" data-id="${id}">Quitar de hoy</button>`}<button class="btn sm note-button" data-action="session-note" data-id="${id}">${e.note?'✎ Editar nota futura':'💌 Nota para mi próxima vez'}</button><button class="btn sm ghost" data-action="rest-quick-start">⏱ Iniciar descanso</button></div></div>`:''}
    </article>`;
  }).join('');
  return `<div class="content">${sectionTitle('Entrenamiento en curso',routineName)}
  <div class="card"><div class="session-overview"><div><h2>${done.length} / ${sel.length} ejercicios</h2><p class="small muted">Solo se guardan los ejercicios que hacés. Las rutinas base no se cambian sin tu permiso.</p></div><div class="session-timer-box"><span class="set-label">Tiempo</span><strong class="session-timer" data-live-timer>${formatDuration(sessionElapsedMs(pg))}</strong><small class="muted">Empezaste ${sessionDateTimeLabel(pg.startedAt)}</small></div></div>${progressBar(done.length/Math.max(sel.length,1)*100)}<div class="row wrap between"><small class="muted">${!sel.length?'Agregá tu primer ejercicio':remaining?remaining+' ejercicio(s) pendiente(s)':'¡Rutina lista para cerrar!'}</small>${pill(r?D[r.day]:'Solo por hoy')}</div></div>
+ ${restCard()}
  <div class="card"><div class="card-title"><div><h2>Mis ejercicios</h2><p class="small muted">Tocá un nombre o su flecha para plegar o desplegar.</p></div><button class="btn sm" data-action="session-add">+ Agregar</button></div><div class="session-list">${cards||'<div class="nothing">No hay ejercicios todavía. Tocá «+ Agregar» para elegir.</div>'}</div></div>
  <div class="btn-row"><button class="btn primary" data-action="session-finish" ${done.length?'':'disabled'}>Finalizar sesión</button><button class="btn ghost" data-action="session-cancel">Descartar sesión en curso</button></div></div>`;
 }
@@ -561,9 +832,9 @@ function pageSettings(){
  <div class="profile-summary"><div><div class="stat-label">Estatura</div><strong>${S.profile?.heightCm?fmt(S.profile.heightCm,1)+' cm':'Pendiente de carga'}</strong></div><div><div class="stat-label">Fecha de nacimiento</div><strong>${S.profile?.birthDate?escapeHtml(S.profile.birthDate):'Pendiente de carga'}</strong></div><div><div class="stat-label">Fórmula TMB</div><strong>${S.profile?.formula==='female'?'Referencia femenina':S.profile?.formula==='male'?'Referencia masculina':'Pendiente de carga'}</strong></div></div><p class="no-data-note">Los datos se guardan solo en este dispositivo. El peso se carga en Progreso → Peso y medidas.</p></div>
  <div class="card"><div class="card-title"><h2>Etapas e historial</h2>${editing()?'<button class="btn sm primary" data-action="stage-new">+ Nueva etapa</button>':''}</div><p class="small muted mb">Archivar una etapa no elimina sus registros ni altera tus rutinas.</p><div class="list-items">${S.stages.slice().reverse().map(st=>`<div class="list-item"><span style="font-size:19px">${st.id===S.activeId?'💗':'🗂'}</span><div class="maintext"><strong>${escapeHtml(st.name)}</strong><small>${escapeHtml(st.start)}${st.archivedAt?' → '+escapeHtml(st.archivedAt):' · actual'} · ${S.food.filter(x=>x.stageId===st.id).length} días de alimentación</small></div><button class="btn sm" data-action="stage-view" data-id="${escapeAttr(st.id)}">${st.id===stage().id?'Viendo':'Ver'}</button></div>`).join('')}</div></div>
  <div class="card"><div class="card-title"><h2>Objetivos personales</h2>${editing()?'<button class="btn sm" data-action="goals-edit">Editar</button>':''}</div><p class="small muted">Proteína diaria: <strong>${Number.isFinite(S.preferences?.proteinGoal)?fmt(S.preferences.proteinGoal)+' g':'Sin objetivo configurado'}</strong>. Esto no cambia tus registros antiguos.</p></div>
- <div class="card"><div class="card-title"><h2>Mis ejercicios y rutinas</h2></div><div class="btn-row"><button class="btn" data-action="ex-list">🏋 Gestionar ejercicios (${S.ex.length})</button><button class="btn" data-action="routine-edit">📋 Editar rutinas (${S.rt.length})</button><button class="btn" data-action="plan-edit">📅 Plan semanal</button><button class="btn" data-action="checklist-config">☑️ Editar checklist</button></div></div>
+ <div class="card"><div class="card-title"><h2>Mis ejercicios y rutinas</h2></div><div class="btn-row"><button class="btn" data-action="ex-list">🏋 Gestionar ejercicios (${S.ex.length})</button><button class="btn" data-action="routine-edit">📋 Editar rutinas (${S.rt.length})</button><button class="btn" data-action="plan-edit">📅 Plan semanal</button></div></div>
  <div class="card"><div class="card-title"><h2>Datos y respaldo</h2>${pill('100% local','good')}</div>${backupDue()?'<div class="no-data-note">💾 Te recomendamos descargar una copia actualizada.</div>':''}<p class="small muted mb">Tus datos están guardados en este navegador. Al borrar sus datos, cambiar de celular o reinstalarlo, podés perderlos si no exportás un backup.</p><div class="btn-row"><button class="btn primary" data-action="export">⬇ Descargar backup JSON</button><button class="btn" data-action="import">⬆ Importar backup JSON</button></div><p class="no-data-note">Se mantiene intacta la clave anterior (<code>gymapp1</code>) si venías de la versión 1. Importar reemplaza los datos de v2 después de pedir confirmación. ${S.lastBackupRequest?'Última descarga solicitada: '+new Date(S.lastBackupRequest).toLocaleDateString('es-AR')+'. Confirmá que el archivo existe.':'Todavía no hay una descarga registrada desde esta versión.'}</p></div>
- <div class="card"><div class="card-title"><h2>Acerca de Mi Gym 2.9</h2></div><p class="small muted">HTML, CSS y JavaScript, sin bibliotecas externas. Instalable como PWA con uso offline. Sin cuenta, sin sincronización y sin enviar tus datos a ningún servidor.</p></div></div>`;
+ <div class="card"><div class="card-title"><h2>Acerca de Mi Gym 2.11</h2></div><p class="small muted">HTML, CSS y JavaScript, sin bibliotecas externas. Instalable como PWA con uso offline. Sin cuenta, sin sincronización y sin enviar tus datos a ningún servidor.</p></div></div>`;
 }
 /* ---------- Accessible editing dialogs ---------- */
 function closeModal(){const root=$('#modal-root');root.innerHTML='';document.body.style.overflow=''}
@@ -775,20 +1046,20 @@ function undoSessionExercise(id){
 function startFreeSession(){
  if(!editing())return;
  if(S.prog&&S.prog.stageId===S.activeId){
-  return confirmModal('¿Cambiar entrenamiento?','Ya hay un entrenamiento en curso. Los ejercicios anotados seguirán en el historial, pero se descartará la lista pendiente.',()=>{S.prog=null;startFreeSession()},'Cambiar');
+  return confirmModal('¿Cambiar entrenamiento?','Ya hay un entrenamiento en curso. Los ejercicios anotados seguirán en el historial, pero se descartará la lista pendiente.',()=>{S.prog=null;S.restTimer=null;startFreeSession()},'Cambiar');
  }
- S.prog={id:uid(),d:iso(),stageId:S.activeId,r:null,routineName:'Entrenamiento libre',sel:[],done:[],startedAt:Date.now(),elapsedMs:0,noteSeen:[],futureNotes:{},cardOpen:{}};
+ S.prog={id:uid(),d:iso(),stageId:S.activeId,r:null,routineName:'Entrenamiento libre',sel:[],done:[],startedAt:Date.now(),elapsedMs:0,noteSeen:[],futureNotes:{},cardOpen:{}};S.restTimer=null;
  persist();ui.page='gym';render();window.scrollTo(0,0);toast('Sesión libre: elegí los ejercicios de hoy');
 }
 function startSession(id){
  if(!editing())return;
  const r=S.rt.find(x=>x.id==id);if(!r)return toast('Rutina no encontrada');
  if(S.prog&&S.prog.stageId===S.activeId){
-  return confirmModal('¿Cambiar rutina?','Hay un entrenamiento en curso. Los ejercicios ya registrados seguirán en el historial, pero la lista pendiente se reemplazará.',()=>{S.prog=null;startSession(id)},'Cambiar rutina');
+  return confirmModal('¿Cambiar rutina?','Hay un entrenamiento en curso. Los ejercicios ya registrados seguirán en el historial, pero la lista pendiente se reemplazará.',()=>{S.prog=null;S.restTimer=null;startSession(id)},'Cambiar rutina');
  }
  const selected=(r.items||[]).filter(it=>!it.opt).map(it=>it.e);
  // Optional exercises are offered separately; do not silently add them.
- S.prog={id:uid(),d:iso(),stageId:S.activeId,r:r.id,sel:selected,done:[],startedAt:Date.now(),elapsedMs:0,noteSeen:[],futureNotes:{},cardOpen:{}};
+ S.prog={id:uid(),d:iso(),stageId:S.activeId,r:r.id,sel:selected,done:[],startedAt:Date.now(),elapsedMs:0,noteSeen:[],futureNotes:{},cardOpen:{}};S.restTimer=null;
  selected.forEach(id=>deliverFutureNote(S.prog,id));persist();ui.page='gym';render();window.scrollTo(0,0);
 }
 function logExercise(id,sets=null){
@@ -858,14 +1129,12 @@ function finishSession(){
    S.hist.filter(x=>x.stageId===snapshot.stageId&&x.sessionId===snapshot.id).forEach(x=>{x.r=fresh.id});
    snapshot.r=fresh.id;snapshot.routineName=fresh.name;
   }
-  const gymHabit=S.chk.find(c=>/ir al gym/i.test(c.t))||S.chk.find(c=>/^gym/i.test(c.t));
-  if(gymHabit&&snapshot.done.length){const key=S.activeId+'|'+snapshot.d;S.chkLog[key]=S.chkLog[key]||{};S.chkLog[key][gymHabit.id]=true}
   snapshot.id=snapshot.id||uid();
   const endedAt=Date.now(),summary=buildSessionSummary(snapshot,endedAt);
   summary.logs.forEach(log=>{if(!log.sessionId)log.sessionId=snapshot.id});
   S.sessions=S.sessions||[];
   S.sessions.push({id:snapshot.id,stageId:snapshot.stageId,d:snapshot.d,r:snapshot.r,routineName:summary.routineName,startedAt:snapshot.startedAt||null,endedAt,durationMs:summary.durationMs,planned:snapshot.sel.length,completed:summary.completed});
-  S.prog=null;persist();render();toast('¡Entrenamiento guardado! 💗');openSessionSummary(summary);
+  S.prog=null;S.restTimer=null;persist();render();toast('¡Entrenamiento guardado! 💗');openSessionSummary(summary);
  };
  const chooseSaveMode=()=>{
   if(!S.prog)return;
@@ -1002,8 +1271,18 @@ const ACTIONS={
  'gym-history':b=>gymHistory(b.dataset.date),
  'history-page':b=>{ui.historyPage=Math.max(0,Math.min(Math.ceil(gymHistoryDates().length/20)-1,ui.historyPage+(b.dataset.move==='next'?1:-1)));render()},
  'session-finish':finishSession,
- 'session-cancel':()=>confirmModal('Descartar sesión actual','Se borrará la lista pendiente. Los ejercicios que ya anotaste seguirán en el historial.',()=>{S.prog=null;persist();render()},'Descartar',true),
+ 'rest-main':restMain,
+ 'rest-quick-start':restQuickStart,
+ 'rest-reset':restReset,
+ 'rest-config':restConfigModal,
+ 'rest-preset':b=>setRestDuration(Number(b.dataset.seconds)),
+ 'session-cancel':()=>confirmModal('Descartar sesión actual','Se borrará la lista pendiente. Los ejercicios que ya anotaste seguirán en el historial.',()=>{S.prog=null;S.restTimer=null;persist();render()},'Descartar',true),
  'plan-edit':()=>planEdit(),
+ 'water-add':b=>waterAdd(b.dataset.id),
+ 'water-config':waterConfigModal,
+ 'water-other':waterOtherModal,
+ 'water-undo':waterUndo,
+ 'water-history':waterHistoryModal,
  'checklist-history':checkHistory,
  'checklist-config':checklistEdit,
  'ex-list':exerciseList,
@@ -1095,3 +1374,12 @@ function editHistoricExercise(index){
 
 function refreshLiveTimer(){const el=document.querySelector('[data-live-timer]');if(!el||!S.prog)return;el.textContent=formatDuration(sessionElapsedMs(S.prog))}
 setInterval(refreshLiveTimer,1000);
+setInterval(refreshRestTimer,250);
+// If the PWA remains open across midnight, start showing the new day's empty water counter.
+let lastHomeDay=iso();
+function refreshHomeWhenDayChanges(){
+ const today=iso();
+ if(today!==lastHomeDay){lastHomeDay=today;if(ui.page==='inicio')render()}
+}
+setInterval(refreshHomeWhenDayChanges,30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){refreshHomeWhenDayChanges();refreshRestTimer()}});

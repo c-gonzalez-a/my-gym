@@ -1,3 +1,22 @@
+# Mi Gym 2.11 — temporizador de descansos
+
+- Nuevo temporizador de descanso en Gym, independiente del cronómetro general, con 2 minutos de duración predeterminada.
+- Presets de 1:00, 1:30, 2:00 y 3:00 minutos; duración editable entre 10 segundos y 30 minutos, conservada entre entrenamientos.
+- Iniciar, pausar, reanudar, reiniciar y avisos visuales al finalizar. Botón de acceso rápido «Iniciar descanso» en cada ejercicio desplegado. Sonido y vibración configurables, sujetos a las capacidades/restricciones del navegador y dispositivo.
+- Cuenta regresiva basada en reloj real y guardada en localStorage: soporta cambio de pestaña, recarga y retorno a la sesión activa sin empezar de cero. Se limpia al finalizar o descartar la sesión.
+- Se mantienen la clave `migym-v2`, el esquema `version: 2` y todos los historiales/registros existentes.
+- Service Worker actualizado a `mi-gym-2-v2.11.0`.
+
+# Mi Gym 2.10 — hidratación diaria
+
+- Inicio: se reemplaza la checklist por un bidón de agua animado por el porcentaje de la meta diaria (2,5 L por defecto).
+- Recipientes habituales editables en nombre y ml, con ejemplos para vaso, botella y botellón; registro instantáneo, otra cantidad, deshacer y borrado individual de tomas.
+- Registro local por fecha y etapa (`waterLog`), meta/recipientes en `preferences.water`. Los días anteriores no se pierden y cada día comienza visualmente vacío.
+- Los datos de la checklist anterior (`chk`, `chkLog`) quedan intactos para compatibilidad, aunque la UI deja de mostrarlos y deja de actualizarlos en Gym.
+- Se conserva íntegramente el código de la 2.9 (resumen y exportación de Gym, sesiones, calendario, notas, rutinas mixtas, gráficos y controles).
+- El temporizador de descanso solicitado sigue pendiente.
+- Service Worker actualizado a `mi-gym-2-v2.10.0`.
+
 # Mi Gym 2.9 — corrección de regresión y mejoras visuales
 
 - Se restaura el código completo de la rama 2.7 después de detectar que la entrega 2.8 se generó accidentalmente con una base 2.4 y suprimió el resumen exportable y el calendario clicable del Gym.

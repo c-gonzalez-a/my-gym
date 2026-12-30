@@ -115,3 +115,50 @@
 .compare-table td small{display:block;margin-top:4px}
 .metric-main{font-weight:750;white-space:nowrap}
 .baseline-row td{background:var(--surface-2)}
+
+/* Mi Gym 2.10 — Hydration jar replaces the daily checklist (without deleting its backup data). */
+.water-card{background:linear-gradient(128deg,var(--surface) 0%,var(--surface) 65%,rgba(76,169,226,.075) 100%)}
+.water-card .card-title{align-items:flex-start}
+.water-body{display:grid;grid-template-columns:minmax(155px,190px) minmax(0,1fr);align-items:center;gap:14px;padding:2px 0 12px}
+.water-jar-wrap{position:relative;width:100%;max-width:190px;justify-self:center;min-width:0}
+.water-jar{width:100%;height:auto;display:block;overflow:visible}
+.water-jar-glass{fill:var(--surface-2);stroke:none}
+.water-jar-handle{stroke:var(--edge)}
+.water-jar-border{stroke:var(--blue);opacity:.85}
+.water-jar-marks{stroke:var(--surface);opacity:.8}
+.water-jar-percent{position:absolute;left:0;right:0;bottom:17px;text-align:center;font-size:13px;font-weight:850;letter-spacing:.02em;color:var(--text);text-shadow:0 1px 7px var(--surface)}
+.water-total{font-size:clamp(25px,4vw,38px);font-weight:850;line-height:1.14;letter-spacing:-.05em}
+.water-goal{font-size:13px;color:var(--muted);margin-top:5px}
+.water-stats .progress{margin-top:14px}
+.water-stats .progress>i{background:linear-gradient(90deg,#78ccec,#3687d6)}
+.water-status{font-size:13px;font-weight:750;margin:12px 0 4px}
+.water-preset-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:9px}
+.water-add-btn{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;text-align:left;gap:3px;min-height:59px;padding:10px 13px;border:1px solid var(--edge);border-radius:13px;background:var(--surface-2);color:var(--text)}
+.water-add-btn:active{transform:scale(.98)}.water-add-btn:hover,.water-add-btn:focus-visible{border-color:var(--blue);background:var(--surface-3)}
+.water-add-name{font-size:13px;font-weight:780;line-height:1.3;overflow-wrap:anywhere}.water-add-volume{font-size:12px;color:var(--blue);font-weight:750}
+.water-add-other{border-style:dashed}
+.water-footer{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:12px}
+.water-footer .btn{min-height:34px}
+.water-preset-editor{display:grid;gap:9px}
+.water-edit-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(83px,105px) 34px;align-items:center;gap:7px}
+.water-edit-row input{min-width:0;width:100%;padding:9px}
+@media(max-width:480px){.water-body{grid-template-columns:minmax(105px,40%) minmax(0,1fr);gap:6px}.water-jar-wrap{max-width:155px}.water-total{font-size:26px}.water-jar-percent{bottom:14px}.water-preset-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.water-add-btn{min-height:60px;padding:9px 10px}}
+@media(max-width:350px){.water-body{grid-template-columns:110px minmax(0,1fr)}.water-card .card-title{gap:6px}.water-card .card-title>.btn{padding:7px}.water-total{font-size:22px}}
+
+/* Mi Gym 2.11: temporizador de descanso independiente del entrenamiento */
+.rest-card{display:grid;gap:12px;border-color:color-mix(in srgb,var(--accent) 28%,var(--edge))}
+.rest-card>.card-title{margin-bottom:0;align-items:flex-start}
+.rest-card>.card-title>div{min-width:0}
+.rest-time-display{display:grid;gap:0;justify-items:center;padding:8px 12px 4px;background:var(--surface-2);border-radius:16px}
+.rest-clock{font-size:clamp(46px,10vw,68px);font-variant-numeric:tabular-nums;font-weight:850;line-height:1.1;letter-spacing:-.065em;color:var(--text)}
+.rest-status{font-size:12px;color:var(--muted);font-weight:650;text-align:center;margin-top:3px;min-height:21px}
+.rest-status.rest-done{color:var(--green);font-size:14px}
+.rest-progress{height:8px;background:var(--surface-3);border-radius:99px;overflow:hidden}
+.rest-progress>i{height:100%;display:block;background:linear-gradient(90deg,var(--accent),#ff9ace);border-radius:inherit;transition:width .2s linear}
+.rest-presets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.rest-presets .choice{min-width:0;padding:10px 5px;white-space:nowrap;font-size:12px}
+.rest-actions{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:8px}
+.rest-actions .btn{width:100%;min-width:0;white-space:normal;min-height:44px}
+.rest-card .no-data-note{margin-top:0}
+@media(max-width:380px){.rest-clock{font-size:48px}.rest-actions{grid-template-columns:minmax(0,1fr)}.rest-presets{gap:5px}.rest-card>.card-title .btn{padding:7px 8px}}
+@media(prefers-reduced-motion:reduce){.rest-progress>i{transition:none}}

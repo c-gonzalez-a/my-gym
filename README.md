@@ -1,6 +1,6 @@
-# 💗 Mi Gym 2.9
+# 💗 Mi Gym 2.11
 
-Aplicación personal **instalable como PWA** para registrar entrenamientos, alimentación, hábitos, peso y medidas. Diseño responsive, con temas claro, oscuro y automático. **Sin cuentas, sin servidor, sin dependencia de servicios externos para funcionar y usable offline** después de la primera visita por HTTPS.
+Aplicación personal **instalable como PWA** para registrar entrenamientos, alimentación, agua, peso y medidas. Diseño responsive, con temas claro, oscuro y automático. **Sin cuentas, sin servidor, sin dependencia de servicios externos para funcionar y usable offline** después de la primera visita por HTTPS.
 
 ## 🚨 Antes de actualizar desde la versión 1
 
@@ -9,7 +9,7 @@ Aplicación personal **instalable como PWA** para registrar entrenamientos, alim
 1. Abrí tu versión actual y entrá en **Ajustes → Datos y respaldo → Descargar backup JSON**.
 2. Guardá el archivo `.json` en un lugar seguro, fuera del navegador.
 3. Actualizá tu repositorio de GitHub como se explica más abajo.
-4. Abrí la app nueva desde **el mismo enlace de GitHub Pages y el mismo navegador/dispositivo**. Mi Gym 2.9 intentará migrar automáticamente los datos guardados bajo la clave antigua `gymapp1`.
+4. Abrí la app nueva desde **el mismo enlace de GitHub Pages y el mismo navegador/dispositivo**. Mi Gym 2.11 intentará migrar automáticamente los datos guardados bajo la clave antigua `gymapp1`.
 5. Verificá tus rutinas, alimentación, pesajes y entrenamientos. Si no aparecen porque cambiaste de navegador, URL o dispositivo, abrí **Ajustes → Importar backup JSON** y seleccioná el respaldo que descargaste.
 6. **No inicies una etapa nueva por el solo hecho de actualizar.** Mantené la etapa actual. Si algún día querés archivarla, usá **Ajustes → Nueva etapa**, que conserva el historial anterior.
 
@@ -25,7 +25,7 @@ La versión 2.8 publicada en este chat se generó accidentalmente desde la base 
 
 ## Actualizar GitHub Pages
 
-1. Descomprimí `Mi-Gym-2.9-completo.zip`.
+1. Descomprimí `Mi-Gym-2.11-completo.zip`.
 2. Subí **los archivos que están dentro** del ZIP a la **raíz** del mismo repositorio que ya publica tu app. Reemplazá `index.html`, `manifest.webmanifest`, `sw.js` y los íconos. Agregá los nuevos `app.js`, `styles.css`, `README.md` y `CHANGELOG.md`.
 3. Confirmá el commit en la rama publicada (por ejemplo `main`). Si no tenés Pages configurado: **Settings → Pages → Deploy from a branch → `main` → `/ (root)`**.
 4. Abrí tu URL de GitHub Pages. Esperá la publicación y recargá la página. Si ves la versión vieja, cerrá y abrí nuevamente la app; el Service Worker antiguo guardaba una versión en caché.
@@ -33,13 +33,33 @@ La versión 2.8 publicada en este chat se generó accidentalmente desde la base 
 
 Si no querés publicar todavía, `index.html` puede abrirse en una computadora junto a `app.js` y `styles.css`; sin embargo, algunos navegadores restringen el almacenamiento local en archivos `file://`, y el modo offline instalable necesita HTTPS. La prueba recomendada es desde GitHub Pages.
 
-## ¿Qué incluye Mi Gym 2.9?
+## ¿Qué incluye Mi Gym 2.11?
+
+### Temporizador de descanso (2.11)
+
+- En Gym, al comenzar una rutina se muestra el temporizador de descanso independiente del cronómetro general de la sesión.
+- Inicia en 2 minutos; se puede elegir 1:00, 1:30, 2:00 y 3:00, o configurar entre 10 segundos y 30 minutos. La duración configurada se recuerda en las próximas sesiones.
+- Botones de iniciar, pausar, reanudar y reiniciar, más un botón para iniciar un descanso directamente en cada ejercicio desplegado. Si elegís otra duración el descanso activo se reinicia a ese tiempo y queda listo para comenzar.
+- Al finalizar muestra aviso visual y, cuando el navegador lo permite, reproduce una señal sonora y vibración; ambas opciones se pueden desactivar.
+- El tiempo restante usa una marca de tiempo real, por lo que continúa aunque navegues o recargues durante el descanso. No se garantiza sonido, vibración ni alarmas con la aplicación cerrada, en segundo plano o con el teléfono bloqueado.
+- Los datos del temporizador se guardan como campos opcionales (`restTimer`, `preferences.rest`) sin modificar la clave `migym-v2`, los entrenamientos ni los backups anteriores.
+
 
 ### Inicio
 
 - Dashboard con balance energético de la etapa, días con gym, último peso y progreso hacia el siguiente control.
-- Actividades previstas para hoy, checklist y calendario de **días efectivamente anotados**.
+- Actividades previstas para hoy, bidón visual de hidratación y calendario de **días efectivamente anotados**.
 - Los días sin carga son simplemente **sin registro**; no cuentan automáticamente como incumplimientos.
+
+### Agua en Inicio (2.10)
+
+- El bidón de agua sustituye la checklist diaria en Inicio. La edición de la checklist desaparece de Ajustes, pero los campos `chk` y `chkLog` anteriores siguen en los backups y no se borran.
+- Meta diaria predeterminada: **2.500 ml**, editable desde «Configurar».
+- Recipientes de ejemplo: vaso 250 ml, botella 500 ml, botellón gym 1.000 ml. **Estas capacidades son ejemplos**: configurá el volumen de tus vasos/botellas reales antes de registrar.
+- Tocá un recipiente para sumar una toma, usá «Otra cantidad» para una cantidad excepcional, o «Deshacer última» y «Ver tomas de hoy» para corregir errores.
+- Las tomas se almacenan en `waterLog` con fecha, etapa, cantidad y recipiente; no se restablecen ni modifican al cambiar la meta. El bidón se muestra vacío al comenzar un día nuevo, conservando los registros anteriores.
+- Las preferencias de agua se guardan en `preferences.water`. Ambos campos son opcionales y compatibles con backups de la 2.9. Sin backend ni sincronización.
+- El temporizador de descanso entre series (2 min personalizables) sigue pendiente de desarrollo; **no se incluye** en esta entrega.
 
 ### Gym
 
